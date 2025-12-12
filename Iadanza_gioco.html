@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Time Loop Survivor</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Courier New', monospace;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            color: #fff;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        #gameContainer {
+            position: relative;
+            width: 1200px;
+            height: 800px;
+            background: #0f3460;
+            border: 3px solid #e94560;
+            box-shadow: 0 0 30px rgba(233, 69, 96, 0.5);
+        }
+
+        #canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        #hud {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            right: 10px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 20px;
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            border: 2px solid rgba(233, 69, 96, 0.5);
+        }
+
+        .stat {
+            margin: 5px 15px;
+            font-size: 18px;
+        }
+
+        .stat-label {
+            color: #e94560;
+            font-weight: bold;
+        }
+
+        #timer {
+            font-size: 32px;
+            color: #00fff5;
+            text-shadow: 0 0 15px #00fff5;
+            font-weight: bold;
+        }
+
+        #timer.warning {
+            color: #ff3838;
+            animation: pulse 0.5s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        #shieldBar {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 10px;
+        }
+
+        .shield-icon {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(135deg, #0080ff, #00d4ff);
+            border: 3px solid #fff;
+            border-radius: 50%;
+            box-shadow: 0 0 15px rgba(0, 212, 255, 0.8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+        }
+
+        .shield-icon.lost {
+            background: #333;
+            border-color: #666;
+            box-shadow: none;
+        }
+
+        #resetWarning {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 72px;
+            color: #ff3838;
+            text-shadow: 0 0 30px #ff3838;
+            opacity: 0;
+            pointer-events: none;
+            font-weight: bold;
+            z-index: 100;
+        }
+
+        #resetWarning.show {
+            animation: flashWarning 0.4s ease-in-out 3;
+        }
+
+        @keyframes flashWarning {
+            0%, 100% { opacity: 0; transform: translate(-50%, -50%) scale(1); }
+            50% { opacity: 1; transform: translate(-50%, -50%) scale(1.2); }
+        }
+
+        #gameOver {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.95);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 30px;
+            z-index: 200;
+        }
+
+        #gameOver.show {
+            display: flex;
+        }
+
+        #pauseMenu {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.9);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 30px;
+            z-index: 250;
+        }
+
+        #pauseMenu.show {
+            display: flex;
+        }
+
+        #pauseMenu h1 {
+            font-size: 64px;
+            color: #00fff5;
+            text-shadow: 0 0 20px #00fff5;
+        }
+
+        #pauseMenu p {
+            font-size: 24px;
+            color: #aaa;
+        }
+
+        #gameOver h1 {
+            font-size: 64px;
+            color: #e94560;
+            text-shadow: 0 0 20px #e94560;
+        }
+
+        .score-display {
+            font-size: 28px;
+            color: #00fff5;
+        }
+
+        #nameInput {
+            padding: 15px 25px;
+            font-size: 20px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid #e94560;
+            color: #fff;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            text-align: center;
+            width: 300px;
+        }
+
+        #nameInput::placeholder {
+            color: #aaa;
+        }
+
+        .button {
+            padding: 15px 40px;
+            font-size: 22px;
+            background: #e94560;
+            color: #fff;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-family: 'Courier New', monospace;
+            transition: all 0.3s;
+            font-weight: bold;
+        }
+
+        .button:hover {
+            background: #ff3838;
+            transform: scale(1.1);
+            box-shadow: 0 0 20px #ff3838;
+        }
+
+        #leaderboard {
+            background: rgba(0, 0, 0, 0.8);
+            border: 2px solid #e94560;
+            border-radius: 10px;
+            padding: 15px;
+            max-width: 450px;
+            margin-top: 15px;
+        }
+
+        #leaderboard h3 {
+            color: #e94560;
+            margin-bottom: 12px;
+            font-size: 20px;
+            text-align: center;
+        }
+
+        .leaderboard-entry {
+            display: flex;
+            justify-content: space-between;
+            padding: 6px 12px;
+            margin: 4px 0;
+            background: rgba(233, 69, 96, 0.2);
+            border-radius: 5px;
+            font-size: 14px;
+        }
+
+        .leaderboard-entry.highlight {
+            background: rgba(233, 69, 96, 0.5);
+            border: 2px solid #e94560;
+        }
+
+        .rank {
+            color: #00fff5;
+            font-weight: bold;
+            min-width: 25px;
+        }
+
+        #instructions {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.95);
+            padding: 25px 35px;
+            border: 3px solid #e94560;
+            border-radius: 15px;
+            text-align: center;
+            max-width: 600px;
+            max-height: 90vh;
+            overflow-y: auto;
+            z-index: 300;
+        }
+
+        #instructions h2 {
+            color: #e94560;
+            margin-bottom: 15px;
+            font-size: 36px;
+            text-shadow: 0 0 15px #e94560;
+        }
+
+        #instructions p {
+            margin: 10px 0;
+            line-height: 1.6;
+            font-size: 15px;
+        }
+
+        #instructions .highlight {
+            color: #00fff5;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <canvas id="canvas" width="1200" height="800"></canvas>
+        
+        <div id="hud">
+            <div class="stat"><span class="stat-label">🔄 Ciclo:</span> <span id="cycle">1</span></div>
+            <div id="timer">60</div>
+            <div class="stat"><span class="stat-label">⭐ Punteggio:</span> <span id="score">0</span></div>
+        </div>
+
+        <div id="shieldBar"></div>
+
+        <div id="resetWarning">RESET TEMPORALE!</div>
+
+        <div id="gameOver">
+            <h1>GAME OVER</h1>
+            <p class="score-display">Hai sopravvissuto <span id="finalCycles">0</span> cicli temporali!</p>
+            <p class="score-display">Punteggio finale: <span id="finalScore">0</span></p>
+            <input type="text" id="nameInput" placeholder="Inserisci il tuo nome" maxlength="20">
+            <button class="button" onclick="saveScore()">SALVA PUNTEGGIO</button>
+            <div id="leaderboard"></div>
+            <button class="button" onclick="restartGame()">RIGIOCA</button>
+        </div>
+
+        <div id="pauseMenu">
+            <h1>⏸️ PAUSA</h1>
+            <p>Premi ESC o P per continuare</p>
+            <button class="button" onclick="togglePause()">RIPRENDI</button>
+            <button class="button" onclick="quitToMenu()">ESCI AL MENU</button>
+        </div>
+
+        <div id="instructions">
+            <h2>🕐 TIME LOOP SURVIVOR 🕐</h2>
+            <p><strong>Sei intrappolato in un loop temporale infinito!</strong></p>
+            <p>Raccogli <span class="highlight">SCUDI BLU 🛡️</span> per proteggerti dai nemici rossi.</p>
+            <p>Raccogli <span class="highlight">CAPSULE GIALLE ⭐</span> per guadagnare punti.</p>
+            <p><strong>Regole del Loop:</strong></p>
+            <p>• Raccogli <span class="highlight">tutte le capsule gialle ⭐</span> per passare al ciclo successivo</p>
+            <p>• Se perdi uno scudo, il mondo si resetta</p>
+            <p>• Gli scudi raccolti rimangono tra i cicli</p>
+            <p><strong>Controlli:</strong> Frecce/WASD o Mouse | <span class="highlight">ESC/P per Pausa</span></p>
+            <p><strong>Obiettivo:</strong> Sopravvivi più cicli possibili!</p>
+            <button class="button" onclick="startGame()">INIZIA IL LOOP</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        
+        let gameStarted = false;
+        let gameActive = false;
+        let gamePaused = false;
+        let cycle = 1;
+        let score = 0;
+        let baseCycleTime = 60;
+        let timeLeft = baseCycleTime;
+        let lastTime = 0;
+        let playerName = '';
+
+        const player = {
+            x: 600,
+            y: 400,
+            size: 25,
+            speed: 4,
+            color: '#00fff5',
+            shield: 0,
+            maxShield: 0
+        };
+
+        const keys = {};
+        let enemies = [];
+        let shields = [];
+        let capsules = [];
+        let particles = [];
+        let mouseX = 600;
+        let mouseY = 400;
+        let mouseMovement = false;
+
+        function getCycleTime() {
+            return Math.max(20, baseCycleTime - (cycle - 1) * 2);
+        }
+
+        function getEnemyCount() {
+            return Math.min(2 + Math.floor((cycle - 1) * 0.8), 15);
+        }
+
+        function startGame() {
+            document.getElementById('instructions').style.display = 'none';
+            gameStarted = true;
+            gameActive = true;
+            gamePaused = false;
+            lastTime = Date.now();
+            player.shield = 3;
+            player.maxShield = 3;
+            playerName = '';
+            
+            resetCycle();
+            updateShieldDisplay();
+            gameLoop();
+        }
+
+        function restartGame() {
+            cycle = 1;
+            score = 0;
+            player.shield = 3;
+            player.maxShield = 3;
+            playerName = '';
+            gamePaused = false;
+            document.getElementById('gameOver').classList.remove('show');
+            document.getElementById('pauseMenu').classList.remove('show');
+            document.getElementById('nameInput').value = '';
+            gameActive = true;
+            gameStarted = true;
+            lastTime = Date.now();
+            resetCycle();
+            updateShieldDisplay();
+            gameLoop();
+        }
+
+        function togglePause() {
+            if (!gameActive || !gameStarted) return;
+            
+            gamePaused = !gamePaused;
+            
+            if (gamePaused) {
+                document.getElementById('pauseMenu').classList.add('show');
+            } else {
+                document.getElementById('pauseMenu').classList.remove('show');
+                lastTime = Date.now(); // Reset time to avoid big delta
+            }
+        }
+
+        function quitToMenu() {
+            gameActive = false;
+            gameStarted = false;
+            gamePaused = false;
+            cycle = 1;
+            score = 0;
+            player.shield = 3;
+            player.maxShield = 3;
+            document.getElementById('pauseMenu').classList.remove('show');
+            document.getElementById('instructions').style.display = 'block';
+        }
+
+        function resetCycle() {
+            timeLeft = getCycleTime();
+            player.x = 600;
+            player.y = 400;
+            
+            enemies = [];
+            shields = [];
+            capsules = [];
+            particles = [];
+            
+            const enemyCount = getEnemyCount();
+            for (let i = 0; i < enemyCount; i++) {
+                enemies.push(createEnemy());
+            }
+            
+            const shieldCount = Math.min(2 + Math.floor(cycle / 4), 4);
+            for (let i = 0; i < shieldCount; i++) {
+                shields.push(createShield());
+            }
+            
+            const capsuleCount = Math.min(8 + Math.floor(cycle / 2), 20);
+            for (let i = 0; i < capsuleCount; i++) {
+                capsules.push(createCapsule());
+            }
+
+            updateHUD();
+            
+            const warning = document.getElementById('resetWarning');
+            warning.classList.add('show');
+            setTimeout(() => warning.classList.remove('show'), 1200);
+        }
+
+        function createEnemy() {
+            const side = Math.floor(Math.random() * 4);
+            let x, y;
+            
+            switch(side) {
+                case 0: x = Math.random() * 1200; y = -30; break;
+                case 1: x = 1230; y = Math.random() * 800; break;
+                case 2: x = Math.random() * 1200; y = 830; break;
+                case 3: x = -30; y = Math.random() * 800; break;
+            }
+            
+            return {
+                x, y,
+                size: 20,
+                speed: 0.8 + (cycle * 0.05),
+                color: '#ff3838',
+                angle: 0
+            };
+        }
+
+        function createShield() {
+            return {
+                x: Math.random() * 1100 + 50,
+                y: Math.random() * 700 + 50,
+                size: 20,
+                color: '#0080ff',
+                collected: false,
+                pulse: 0
+            };
+        }
+
+        function createCapsule() {
+            return {
+                x: Math.random() * 1100 + 50,
+                y: Math.random() * 700 + 50,
+                size: 10,
+                color: '#ffff00',
+                collected: false,
+                pulse: 0,
+                points: 10
+            };
+        }
+
+        function updateShieldDisplay() {
+            const shieldBar = document.getElementById('shieldBar');
+            shieldBar.innerHTML = '';
+            const displayShield = Math.min(player.maxShield, 5);
+            for (let i = 0; i < displayShield; i++) {
+                const shield = document.createElement('div');
+                shield.className = 'shield-icon';
+                if (i >= player.shield) {
+                    shield.classList.add('lost');
+                }
+                shield.textContent = '🛡️';
+                shieldBar.appendChild(shield);
+            }
+        }
+
+        function updateHUD() {
+            document.getElementById('cycle').textContent = cycle;
+            document.getElementById('score').textContent = score;
+            
+            const timer = document.getElementById('timer');
+            timer.textContent = Math.ceil(timeLeft);
+            if (timeLeft <= 10) {
+                timer.classList.add('warning');
+            } else {
+                timer.classList.remove('warning');
+            }
+        }
+
+        function createParticles(x, y, color, count = 15) {
+            for (let i = 0; i < count; i++) {
+                const angle = (Math.PI * 2 * i) / count;
+                particles.push({
+                    x, y,
+                    vx: Math.cos(angle) * (2 + Math.random() * 3),
+                    vy: Math.sin(angle) * (2 + Math.random() * 3),
+                    size: 3 + Math.random() * 5,
+                    color,
+                    life: 1
+                });
+            }
+        }
+
+        function handleInput() {
+            let dx = 0, dy = 0;
+            
+            // Mouse movement
+            if (mouseMovement) {
+                const distX = mouseX - player.x;
+                const distY = mouseY - player.y;
+                const distance = Math.hypot(distX, distY);
+                
+                if (distance > 5) {
+                    dx = distX / distance;
+                    dy = distY / distance;
+                }
+            } 
+            // Keyboard movement
+            else {
+                if (keys['ArrowLeft'] || keys['a']) dx -= 1;
+                if (keys['ArrowRight'] || keys['d']) dx += 1;
+                if (keys['ArrowUp'] || keys['w']) dy -= 1;
+                if (keys['ArrowDown'] || keys['s']) dy += 1;
+                
+                if (dx !== 0 && dy !== 0) {
+                    dx *= 0.707;
+                    dy *= 0.707;
+                }
+            }
+            
+            player.x += dx * player.speed;
+            player.y += dy * player.speed;
+            
+            player.x = Math.max(player.size, Math.min(1200 - player.size, player.x));
+            player.y = Math.max(player.size, Math.min(800 - player.size, player.y));
+        }
+
+        function updateEnemies() {
+            enemies.forEach(enemy => {
+                const angle = Math.atan2(player.y - enemy.y, player.x - enemy.x);
+                enemy.angle = angle;
+                enemy.x += Math.cos(angle) * enemy.speed;
+                enemy.y += Math.sin(angle) * enemy.speed;
+            });
+        }
+
+        function updateParticles() {
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vx *= 0.95;
+                p.vy *= 0.95;
+                p.life -= 0.02;
+                
+                if (p.life <= 0) {
+                    particles.splice(i, 1);
+                }
+            }
+        }
+
+        function checkCollisions() {
+            enemies.forEach(enemy => {
+                const dist = Math.hypot(player.x - enemy.x, player.y - enemy.y);
+                if (dist < player.size + enemy.size) {
+                    if (player.shield > 0) {
+                        player.shield--;
+                        createParticles(player.x, player.y, '#0080ff', 20);
+                        updateShieldDisplay();
+                        cycle++;
+                        score += 100;
+                        resetCycle();
+                    } else {
+                        gameOver();
+                    }
+                }
+            });
+            
+            shields.forEach(shield => {
+                if (!shield.collected) {
+                    const dist = Math.hypot(player.x - shield.x, player.y - shield.y);
+                    if (dist < player.size + shield.size) {
+                        shield.collected = true;
+                        if (player.shield < 5) {
+                            player.shield++;
+                            player.maxShield = Math.min(Math.max(player.maxShield, player.shield), 5);
+                            score += 20;
+                        }
+                        createParticles(shield.x, shield.y, '#0080ff', 12);
+                        updateShieldDisplay();
+                        updateHUD();
+                    }
+                }
+            });
+            
+            capsules.forEach(capsule => {
+                if (!capsule.collected) {
+                    const dist = Math.hypot(player.x - capsule.x, player.y - capsule.y);
+                    if (dist < player.size + capsule.size) {
+                        capsule.collected = true;
+                        score += capsule.points;
+                        createParticles(capsule.x, capsule.y, '#ffff00', 8);
+                        updateHUD();
+                    }
+                }
+            });
+            
+            // Check if all capsules collected
+            const allCapsulesCollected = capsules.every(c => c.collected);
+            if (allCapsulesCollected && capsules.length > 0) {
+                cycle++;
+                score += 150;
+                resetCycle();
+            }
+        }
+
+        function drawGrid() {
+            ctx.strokeStyle = 'rgba(233, 69, 96, 0.1)';
+            ctx.lineWidth = 1;
+            
+            for (let x = 0; x < 1200; x += 40) {
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, 800);
+                ctx.stroke();
+            }
+            
+            for (let y = 0; y < 800; y += 40) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(1200, y);
+                ctx.stroke();
+            }
+        }
+
+        function draw() {
+            ctx.fillStyle = '#0f3460';
+            ctx.fillRect(0, 0, 1200, 800);
+            
+            drawGrid();
+            
+            ctx.shadowBlur = 20;
+            
+            // Draw capsules
+            capsules.forEach(capsule => {
+                if (!capsule.collected) {
+                    capsule.pulse += 0.15;
+                    const pulseSize = Math.sin(capsule.pulse) * 2;
+                    
+                    ctx.shadowColor = capsule.color;
+                    ctx.fillStyle = capsule.color;
+                    ctx.beginPath();
+                    ctx.arc(capsule.x, capsule.y, capsule.size + pulseSize, 0, Math.PI * 2);
+                    ctx.fill();
+                    
+                    // Inner glow
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath();
+                    ctx.arc(capsule.x, capsule.y, capsule.size / 2, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            });
+            
+            // Draw shields
+            shields.forEach(shield => {
+                if (!shield.collected) {
+                    shield.pulse += 0.1;
+                    const pulseSize = Math.sin(shield.pulse) * 3;
+                    
+                    ctx.shadowColor = shield.color;
+                    ctx.fillStyle = shield.color;
+                    ctx.beginPath();
+                    ctx.arc(shield.x, shield.y, shield.size + pulseSize, 0, Math.PI * 2);
+                    ctx.fill();
+                    
+                    ctx.fillStyle = '#fff';
+                    ctx.font = 'bold 20px Arial';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText('🛡️', shield.x, shield.y);
+                }
+            });
+            
+            enemies.forEach(enemy => {
+                ctx.save();
+                ctx.translate(enemy.x, enemy.y);
+                
+                ctx.shadowColor = enemy.color;
+                ctx.fillStyle = enemy.color;
+                ctx.beginPath();
+                ctx.arc(0, 0, enemy.size, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.rotate(enemy.angle);
+                ctx.fillStyle = '#ff6666';
+                ctx.beginPath();
+                ctx.moveTo(enemy.size, 0);
+                ctx.lineTo(enemy.size - 8, -5);
+                ctx.lineTo(enemy.size - 8, 5);
+                ctx.fill();
+                
+                ctx.restore();
+            });
+            
+            particles.forEach(p => {
+                ctx.shadowColor = p.color;
+                ctx.fillStyle = p.color;
+                ctx.globalAlpha = p.life;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            ctx.globalAlpha = 1;
+            
+            ctx.shadowColor = player.color;
+            ctx.fillStyle = player.color;
+            ctx.beginPath();
+            ctx.arc(player.x, player.y, player.size, 0, Math.PI * 2);
+            ctx.fill();
+            
+            ctx.fillStyle = '#003344';
+            ctx.beginPath();
+            ctx.arc(player.x - 8, player.y - 5, 4, 0, Math.PI * 2);
+            ctx.arc(player.x + 8, player.y - 5, 4, 0, Math.PI * 2);
+            ctx.fill();
+            
+            if (player.shield > 0) {
+                for (let i = 0; i < 3; i++) {
+                    ctx.strokeStyle = `rgba(0, 128, 255, ${0.3 - i * 0.1})`;
+                    ctx.lineWidth = 4;
+                    ctx.beginPath();
+                    ctx.arc(player.x, player.y, player.size + 8 + i * 5, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+            }
+            
+            ctx.shadowBlur = 0;
+        }
+
+        function gameLoop() {
+            if (!gameActive) return;
+            
+            if (gamePaused) {
+                requestAnimationFrame(gameLoop);
+                return;
+            }
+            
+            const currentTime = Date.now();
+            const deltaTime = (currentTime - lastTime) / 1000;
+            lastTime = currentTime;
+            
+            timeLeft -= deltaTime;
+            
+            if (timeLeft <= 0) {
+                if (player.shield > 0) {
+                    player.shield--;
+                    updateShieldDisplay();
+                    cycle++;
+                    score += 100;
+                    resetCycle();
+                } else {
+                    gameOver();
+                    return;
+                }
+            }
+            
+            handleInput();
+            updateEnemies();
+            updateParticles();
+            checkCollisions();
+            draw();
+            updateHUD();
+            
+            requestAnimationFrame(gameLoop);
+        }
+
+        async function saveScore() {
+            const name = document.getElementById('nameInput').value.trim() || 'Anonimo';
+            
+            // Prevent duplicate saves for the same game
+            if (playerName !== '') {
+                await displayLeaderboard(playerName, cycle);
+                return;
+            }
+            
+            playerName = name;
+            
+            try {
+                // Save to global leaderboard
+                const scoreKey = `score_${Date.now()}_${Math.random()}`;
+                await window.storage.set(scoreKey, JSON.stringify({
+                    name: name,
+                    cycles: cycle,
+                    score: score,
+                    date: new Date().toLocaleDateString('it-IT'),
+                    timestamp: Date.now()
+                }), true); // shared = true for global leaderboard
+                
+                await displayLeaderboard(name, cycle);
+            } catch (error) {
+                console.error('Errore nel salvare il punteggio:', error);
+                alert('Errore nel salvare il punteggio. Riprova!');
+            }
+        }
+
+        async function displayLeaderboard(highlightName = '', highlightCycles = 0) {
+            const leaderboardDiv = document.getElementById('leaderboard');
+            leaderboardDiv.innerHTML = '<h3>🏆 TOP 10 GIOCATORI GLOBALI 🏆</h3><p style="text-align: center; color: #aaa;">Caricamento...</p>';
+            
+            try {
+                // Get all scores from global storage
+                const result = await window.storage.list('score_', true); // shared = true
+                
+                if (!result || !result.keys || result.keys.length === 0) {
+                    leaderboardDiv.innerHTML = '<h3>🏆 TOP 10 GIOCATORI GLOBALI 🏆</h3><p style="text-align: center; color: #aaa;">Sii il primo a stabilire un record!</p>';
+                    return;
+                }
+                
+                // Fetch all scores
+                const scores = [];
+                for (const key of result.keys) {
+                    try {
+                        const data = await window.storage.get(key, true);
+                        if (data && data.value) {
+                            const scoreData = JSON.parse(data.value);
+                            scores.push(scoreData);
+                        }
+                    } catch (e) {
+                        console.error('Errore nel leggere il punteggio:', e);
+                    }
+                }
+                
+                // Sort by cycles, then by score
+                scores.sort((a, b) => b.cycles - a.cycles || b.score - a.score);
+                const top10 = scores.slice(0, 10);
+                
+                if (top10.length === 0) {
+                    leaderboardDiv.innerHTML = '<h3>🏆 TOP 10 GIOCATORI GLOBALI 🏆</h3><p style="text-align: center; color: #aaa;">Sii il primo a stabilire un record!</p>';
+                    return;
+                }
+                
+                let html = '<h3>🏆 TOP 10 GIOCATORI GLOBALI 🏆</h3>';
+                top10.forEach((entry, index) => {
+                    const isHighlight = entry.name === highlightName && entry.cycles === highlightCycles && entry.timestamp && (Date.now() - entry.timestamp < 5000);
+                    const className = isHighlight ? 'leaderboard-entry highlight' : 'leaderboard-entry';
+                    html += `
+                        <div class="${className}">
+                            <span class="rank">#${index + 1}</span>
+                            <span>${entry.name}</span>
+                            <span>${entry.cycles} cicli</span>
+                            <span>${entry.score} pts</span>
+                        </div>
+                    `;
+                });
+                
+                leaderboardDiv.innerHTML = html;
+            } catch (error) {
+                console.error('Errore nel caricare la classifica:', error);
+                leaderboardDiv.innerHTML = '<h3>🏆 TOP 10 GIOCATORI GLOBALI 🏆</h3><p style="text-align: center; color: #ff3838;">Errore nel caricamento</p>';
+            }
+        }
+
+        function gameOver() {
+            gameActive = false;
+            document.getElementById('finalCycles').textContent = cycle;
+            document.getElementById('finalScore').textContent = score;
+            displayLeaderboard();
+            document.getElementById('gameOver').classList.add('show');
+        }
+
+        window.addEventListener('keydown', (e) => {
+            keys[e.key] = true;
+            
+            // Toggle pause with ESC or P
+            if ((e.key === 'Escape' || e.key === 'p' || e.key === 'P') && gameActive && gameStarted) {
+                e.preventDefault();
+                togglePause();
+            }
+            
+            if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) {
+                e.preventDefault();
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            keys[e.key] = false;
+        });
+
+        canvas.addEventListener('mousemove', (e) => {
+            if (!gameActive) return;
+            const rect = canvas.getBoundingClientRect();
+            mouseX = (e.clientX - rect.left) * (1200 / rect.width);
+            mouseY = (e.clientY - rect.top) * (800 / rect.height);
+            mouseMovement = true;
+        });
+
+        canvas.addEventListener('mousedown', (e) => {
+            if (!gameActive) return;
+            const rect = canvas.getBoundingClientRect();
+            mouseX = (e.clientX - rect.left) * (1200 / rect.width);
+            mouseY = (e.clientY - rect.top) * (800 / rect.height);
+            mouseMovement = true;
+        });
+
+        window.addEventListener('keydown', (e) => {
+            if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'w', 'a', 's', 'd'].includes(e.key)) {
+                mouseMovement = false;
+            }
+        });
+    </script>
+</body>
+</html>
